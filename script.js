@@ -57,15 +57,19 @@ function cartTotals(){const items=cartItems(),sub=items.reduce((a,i)=>a+i.price*
  if(cp&&sub>=cp.min){if(cp.pct)disc=Math.min(cp.cap,Math.round(sub*cp.pct/100));if(cp.flat)disc=cp.flat;if(cp.freeDel)del=0}
  const tax=Math.round(sub*.05),platform=items.length?15:0;return{items,sub,del:items.length?del:0,tax,platform,disc,total:sub+del+tax+platform-disc}}
 /* ---------- shell / login ---------- */
+const NAVI={home:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',search:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',offers:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.6"/><circle cx="16.5" cy="16.5" r="2.6"/></svg>',orders:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',profile:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5.4 8-5.4s6.5 1.8 8 5.4"/></svg>'};
 function shell(inner){
- const rt=route();
+ const rt=route(),cust=rt==="customer"&&session;
  return `<header class="top"><a class="logo" href="#/customer">Suvai<span>.</span><small>CHENNAI · TASTE, DELIVERED</small></a>
+ ${cust?`<div class="loc"><span class="pin">📍</span><span><small>DELIVER TO</small><select id="areaSel" aria-label="Delivery area">${AREAS.map(a=>`<option ${a===ui.area?"selected":""}>${a}</option>`).join("")}</select></span></div>`:""}
  <nav class="portals">${["customer","restaurant","delivery","admin"].map(p=>`<a class="${rt===p?"on":""}" href="#/${p}">${p[0].toUpperCase()+p.slice(1)}</a>`).join("")}
- ${session?`<a href="#" data-act="logout">Logout (${esc(session.role)})</a>`:""}</nav></header>
+ ${session?`<a href="#" data-act="logout">Logout</a>`:""}</nav></header>
  ${demoBar()}
- <main class="wrap">${inner}</main>
- ${rt==="customer"?`<nav class="bottomnav">${[["home","⌂","Home"],["search","⌕","Search"],["offers","%","Offers"],["orders","▤","Orders"],["profile","◉","Profile"]].map(n=>`<a href="#" data-act="ctab" data-v="${n[0]}" class="${ui.tab===n[0]?"on":""}"><i>${n[1]}</i>${n[2]}</a>`).join("")}</nav>
- ${tourOverlay()}${cartItems().length&&ui.tab!=="cart"?`<a class="cartbar" href="#" data-act="ctab" data-v="cart"><span>${cartItems().reduce((a,i)=>a+i.qty,0)} items · ${INR(cartTotals().sub)}</span><span>View cart →</span></a>`:""}`:""}`;
+ <main class="wrap ${cust?"cust":""}">${inner}</main>
+ ${cust?`<nav class="bottomnav">${[["home","Home"],["search","Search"],["offers","Offers"],["orders","Orders"],["profile","Profile"]].map(n=>`<a href="#" data-act="ctab" data-v="${n[0]}" class="${ui.tab===n[0]?"on":""}">${NAVI[n[0]]}${n[1]}</a>`).join("")}</nav>
+ ${cartItems().length&&ui.tab!=="cart"&&!ui.rest?`<a class="cartbar" href="#" data-act="ctab" data-v="cart"><span>${cartItems().reduce((a,i)=>a+i.qty,0)} items added<small>${esc(R(DB.cart.rid)?.name||"")} · ${INR(cartTotals().sub)} + taxes</small></span><span>View cart →</span></a>`:""}
+ ${cartItems().length&&ui.rest?`<a class="cartbar" href="#" data-act="ctab" data-v="cart"><span>${cartItems().reduce((a,i)=>a+i.qty,0)} items · ${INR(cartTotals().sub)}</span><span>View cart →</span></a>`:""}`:""}
+ ${tourOverlay()}`;
 }
 function loginView(role){
  return shell(`<div class="login"><h1>Welcome to Suvai<span style="color:var(--saff)">.</span></h1>
@@ -76,46 +80,63 @@ function loginView(role){
  <button class="btn">Login to ${role}</button><span class="mut">Demo auth only — OTP architecture simulated. Register: any email + demo123 creates a demo customer.</span></form></div>`);
 }
 /* ---------- customer ---------- */
-function restCard(r){return `<article class="card"><a href="#" data-act="openRest" data-id="${r.id}"><img src="${r.img}" alt="${esc(r.name)}" loading="lazy"></a><div class="bd">
- <div class="row between"><h3>${esc(r.name)}</h3><span class="badge">★ ${r.rating}</span></div>
- <p class="mut">${r.cuisine} · ${r.area} · ${r.eta} min · ${r.fee?INR(r.fee)+" delivery":"Free delivery"}</p>
- <p class="mt"><span class="badge s">${esc(r.offer)}</span> ${r.open?"":'<span class="badge r">Closed</span>'}
- <button class="chip" style="float:right;padding:5px 11px" data-act="wish" data-id="${r.id}">${DB.wishlist.includes(r.id)?"♥ Saved":"♡ Save"}</button></p></div></article>`}
+const CATIMG={All:"f1",Biryani:"f1","South Indian":"f3","North Indian":"f5",Chinese:"f7",Arabian:"f9",Burgers:"f11",Pizza:"f12",Desserts:"f14",Beverages:"f15",Healthy:"f10",Breakfast:"f4"};
+function restCard(r){const dist=(1.2+(r.eta%17)/4).toFixed(1),for2=350+((r.eta*37)%450);
+ return `<article class="card"><a class="ph" href="#" data-act="openRest" data-id="${r.id}"><img src="${r.img}" alt="${esc(r.name)}" loading="lazy">
+ <span class="ribbon">${esc(r.offer)}</span></a>
+ <button class="wish ${DB.wishlist.includes(r.id)?"saved":""}" data-act="wish" data-id="${r.id}" aria-label="Save restaurant">${DB.wishlist.includes(r.id)?"♥":"♡"}</button>
+ <div class="bd"><div class="row between" style="flex-wrap:nowrap"><h3>${esc(r.name)}</h3><span class="badge rate">★ ${r.rating}</span></div>
+ <div class="meta"><span>${r.cuisine}</span><span class="dot"></span><span>${r.area}</span></div>
+ <div class="meta"><span>🕐 ${r.eta}–${r.eta+10} min</span><span class="dot"></span><span>${dist} km</span><span class="dot"></span><span>${INR(for2)} for two</span>
+ ${r.fee?"":'<span class="badge">FREE delivery</span>'}${r.open?"":'<span class="badge r">Closed</span>'}</div></div></article>`}
 function custHome(){
  let list=DB.restaurants.filter(r=>(ui.cat==="All"||r.cuisine===ui.cat)&&(r.name+" "+r.cuisine+" "+r.area).toLowerCase().includes(ui.q.toLowerCase()));
  if(ui.veg)list=list.filter(r=>DB.menu.some(m=>m.rid===r.id&&m.veg));
  list.sort((a,b)=>ui.sort==="fast"?a.eta-b.eta:ui.sort==="rating"?b.rating-a.rating:b.rating*b.eta-a.rating*a.eta);
  const me=C("c1");
- return `<section class="hero"><div><span class="badge s">CHENNAI FIRST · ${ui.area.toUpperCase()}</span>
- <h1 class="mt">Suvaiyaana saapadu,<br>seekiram veetuku.</h1>
- <p>Great food, honest prices, no hidden fees. Transparent bill before you pay, live tracking, loyalty points on every order.</p>
- <div class="row"><select id="areaSel" style="max-width:210px">${AREAS.map(a=>`<option ${a===ui.area?"selected":""}>${a}</option>`).join("")}</select>
- <button class="btn" data-act="ctab" data-v="offers">First order 50% OFF</button></div>
- <p class="mut" style="color:#cfe5d6">Delivering to ${ui.area} · avg ${Math.round(DB.restaurants.reduce((a,r)=>a+r.eta,0)/12)} min · ${me.points} loyalty points</p></div>
- <img src="assets/food/f1.jpg" alt="Biryani"></section>
- <div class="chips">${CATS.map(c=>`<button class="chip ${ui.cat===c?"on":""}" data-act="cat" data-v="${c}">${c}</button>`).join("")}</div>
- <div class="row"><input id="search" placeholder="Search biryani, dosa, restaurants…" value="${esc(ui.q)}" style="flex:2;min-width:200px">
- <select id="sort" style="flex:1;min-width:140px"><option value="pop">Recommended</option><option value="fast" ${ui.sort==="fast"?"selected":""}>Fastest</option><option value="rating" ${ui.sort==="rating"?"selected":""}>Top rated</option></select>
- <button class="chip ${ui.veg?"on":""}" data-act="veg">Veg options</button></div>
- <h2 class="mt">Popular near ${ui.area}</h2><p class="mut">Demo restaurants & ratings for product demonstration.</p>
- <div class="grid mt">${list.map(restCard).join("")||'<p class="mut">No matches — try another search.</p>'}</div>`;
+ return `<p class="greet">Vanakkam, ${esc(me.name.split(" ")[0])} 👋<br>Enna saapda poringa <span>inniku?</span></p>
+ <div class="searchbar"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#f26d21" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+ <input id="search" placeholder="Search biryani, dosa, restaurants…" value="${esc(ui.q)}" aria-label="Search food"></div>
+ <div class="offers">
+  <div class="offer o1"><h3>50% OFF first order</h3><p>Up to ₹120 · new customers in ${ui.area}</p><span class="code">FIRST50</span></div>
+  <div class="offer o2"><h3>Free delivery weekend</h3><p>On orders above ₹299 · selected restaurants</p><span class="code">FREEDEL</span></div>
+  <div class="offer o3"><h3>Refer & earn ₹100</h3><p>Your code ${me.ref} · ${me.points} points in wallet</p><span class="code">${me.ref}</span></div>
+ </div>
+ <div class="sec"><h2>What's on your mind?</h2>
+ <div class="cats">${CATS.map(c=>`<button class="cat ${ui.cat===c?"on":""}" data-act="cat" data-v="${c}"><img src="assets/food/${CATIMG[c]||"f1"}.jpg" alt="${c}" loading="lazy"><span>${c}</span></button>`).join("")}</div></div>
+ <div class="filters">
+  <select id="sort" aria-label="Sort"><option value="pop">Sort: Recommended</option><option value="fast" ${ui.sort==="fast"?"selected":""}>Fastest delivery</option><option value="rating" ${ui.sort==="rating"?"selected":""}>Top rated</option></select>
+  <button class="chip ${ui.veg?"on":""}" data-act="veg">🟢 Veg options</button>
+  <button class="chip" data-act="ctab" data-v="offers">% Offers</button>
+  <span class="chip">🕐 Avg ${Math.round(DB.restaurants.reduce((a,r)=>a+r.eta,0)/12)} min</span>
+ </div>
+ <div class="sec"><h2>${list.length} restaurants near ${ui.area}</h2><p class="mut">Demo restaurants & ratings for product demonstration.</p>
+ ${list.length?`<div class="grid">${list.map(restCard).join("")}</div>`
+ :`<div class="empty mt"><div class="big">🍽️</div><h3>No matches found</h3><p class="mut">Try another dish, cuisine or area.</p><button class="btn sm mt" data-act="cat" data-v="All">Show all restaurants</button></div>`}</div>`;
 }
 function custRest(){
  const r=R(ui.rest);if(!r)return custHome();
  const items=DB.menu.filter(m=>m.rid===r.id);
  return `<button class="btn o sm" data-act="back">← All restaurants</button>
- <img class="cover mt" src="${r.img}" alt="${esc(r.name)}">
- <div class="row between mt"><div><h2>${esc(r.name)}</h2><p class="mut">${r.cuisine} · ${r.area}, Chennai · ${r.eta} min · FSSAI ${r.fssai} (demo)</p></div>
- <span class="badge">★ ${r.rating}</span></div><p class="mt"><span class="badge s">${esc(r.offer)}</span></p>
- <h3 class="mt">Menu</h3><div class="grid mt">${items.map(m=>`<article class="card"><img src="${m.img}" alt="${esc(m.name)}" loading="lazy"><div class="bd">
-  <h3><span class="veg ${m.veg?"":"nv"}"></span> ${esc(m.name)}</h3><p class="mut">${m.desc} · ${m.kcal} kcal ${m.best?'· <b style="color:var(--saff)">Bestseller</b>':""}</p>
-  <div class="row between mt"><span class="price">${INR(m.price)}</span>
-  ${DB.cart.items[m.id]?`<span class="qty"><button data-act="qty" data-id="${m.id}" data-d="-1">−</button>${DB.cart.items[m.id]}<button data-act="qty" data-id="${m.id}" data-d="1">+</button></span>`
-  :`<button class="btn sm" data-act="add" data-id="${m.id}" ${m.avail&&r.open?"":"disabled"}>${m.avail?"ADD +":"Unavailable"}</button>`}</div></div></article>`).join("")}</div>
- <h3 class="mt">Reviews</h3><div class="panel mt">${DB.reviews.filter(v=>v.rid===r.id).map(v=>`<p>★${v.stars} <b>${esc(v.by)}</b> — ${esc(v.text)}</p>`).join("")||'<p class="mut">No reviews yet.</p>'}</div>`;
+ <div class="coverwrap"><img class="cover" src="${r.img}" alt="${esc(r.name)}"></div>
+ <div class="resthead"><div class="row between" style="flex-wrap:nowrap"><div style="min-width:0"><h2>${esc(r.name)}</h2>
+ <div class="meta"><span>${r.cuisine}</span><span class="dot"></span><span>${r.area}, Chennai</span></div></div>
+ <span class="badge rate" style="font-size:14px;padding:7px 12px">★ ${r.rating}</span></div>
+ <div class="meta" style="margin-top:12px"><span>🕐 ${r.eta}–${r.eta+10} min</span><span class="dot"></span>
+ <span>${r.fee?INR(r.fee)+" delivery fee":"Free delivery"}</span><span class="dot"></span><span>FSSAI ${r.fssai} (demo)</span></div>
+ <p style="margin-top:12px"><span class="badge s">🏷 ${esc(r.offer)}</span> ${r.open?'<span class="badge">● Open now</span>':'<span class="badge r">Closed</span>'}</p></div>
+ <div class="sec"><h2>Recommended for you</h2><p class="mut">${items.length} dishes · prices include demo taxes at checkout</p>
+ ${items.map(m=>`<article class="dish"><div class="info">
+  <span class="veg ${m.veg?"":"nv"}"></span>${m.best?' <span class="best">★ BESTSELLER</span>':""}
+  <h3>${esc(m.name)}</h3><p class="price" style="margin-top:4px">${INR(m.price)}</p>
+  <p class="desc">${m.desc} · ${m.kcal} kcal</p></div>
+  <div class="side"><img src="${m.img}" alt="${esc(m.name)}" loading="lazy">
+  ${DB.cart.items[m.id]?`<span class="qty"><button data-act="qty" data-id="${m.id}" data-d="-1" aria-label="Remove one">−</button>${DB.cart.items[m.id]}<button data-act="qty" data-id="${m.id}" data-d="1" aria-label="Add one">+</button></span>`
+  :`<button class="addbtn" data-act="add" data-id="${m.id}" ${m.avail&&r.open?"":"disabled"}>${m.avail?"ADD +":"Closed"}</button>`}</div></article>`).join("")}</div>
+ <div class="sec"><h2>Ratings & reviews</h2><div class="panel mt">${DB.reviews.filter(v=>v.rid===r.id).map(v=>`<p style="padding:8px 0"><span class="badge rate">★ ${v.stars}</span> <b>${esc(v.by)}</b><br><span class="mut">${esc(v.text)}</span></p>`).join("")||'<p class="mut">No reviews yet.</p>'}</div></div>`;
 }
 function custCart(){
- const t=cartTotals();if(!t.items.length)return `<h2>Your cart is empty</h2><p class="mut mt">Add something tasty.</p><button class="btn mt" data-act="ctab" data-v="home">Browse restaurants</button>`;
+ const t=cartTotals();if(!t.items.length)return `<div class="empty"><div class="big">🛒</div><h3>Your cart is empty</h3><p class="mut">Good food is one tap away.</p><button class="btn mt" data-act="ctab" data-v="home">Browse restaurants</button></div>`;
  const r=R(DB.cart.rid);
  return `<h2>Cart · ${esc(r.name)}</h2><div class="two mt"><section class="panel">
  ${t.items.map(i=>`<div class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)"><span><span class="veg ${i.veg?"":"nv"}"></span> ${esc(i.name)}<br><span class="mut">${INR(i.price)} each</span></span>
@@ -124,10 +145,10 @@ function custCart(){
  <p class="mut mt">${DB.coupons.filter(c=>c.active).map(c=>`<b>${c.code}</b> ${c.desc}`).join(" · ")}</p>
  ${ui.coupon?`<p class="mt"><span class="badge">Applied ${ui.coupon.code}</span></p>`:""}
  </section><section class="panel"><h3>Transparent bill</h3>
- ${[["Food subtotal",t.sub],["Delivery fee",t.del],["Platform fee",t.platform],["GST (5%)",t.tax],["Discount",-t.disc]].map(x=>`<div class="row between" style="padding:7px 0"><span class="mut">${x[0]}</span><b>${x[1]<0?"−":""}${INR(Math.abs(x[1]))}</b></div>`).join("")}
+ ${[["Food subtotal",t.sub],["Delivery fee",t.del],["Platform fee",t.platform],["GST (5%)",t.tax],["Discount",-t.disc]].map(x=>`<div class="billrow"><span class="mut">${x[0]}</span><b>${x[1]<0?"−":""}${INR(Math.abs(x[1]))}</b></div>`).join("")}
  <hr><div class="row between" style="padding:10px 0"><b>To pay</b><b style="font-size:21px">${INR(t.total)}</b></div>
  <label>Deliver to<select id="addr">${DB.addresses.map(a=>`<option>${a.label}: ${a.text}</option>`).join("")}</select></label>
- <label class="mt">Payment (simulated)<select id="pay">${["UPI","Card","Net banking","Cash on delivery"].map(p=>`<option ${ui.pay===p?"selected":""}>${p}</option>`).join("")}</select></label>
+ <h3 class="mt" style="margin-bottom:10px">Payment (simulated)</h3><div class="payopts">${[["UPI","📱"],["Card","💳"],["Net banking","🏦"],["Cash on delivery","💵"]].map(p=>`<label class="payopt"><input type="radio" name="pay" value="${p[0]}" ${ui.pay===p[0]?"checked":""}> ${p[1]} ${p[0]}</label>`).join("")}</div>
  <button class="btn mt" style="width:100%" data-act="checkout">Place order · ${INR(t.total)}</button>
  <p class="mut mt">Demo checkout — no real payment is taken. Earn ${Math.floor(t.total/10)} loyalty points.</p></section></div>`;
 }
@@ -139,7 +160,7 @@ function orderCard(o,actions=""){
  <p class="mut">${o.at} · ${o.items.map(i=>i.qty+"× "+esc(i.name)).join(", ")} · ${o.pay}</p></div>
  <div style="text-align:right"><b>${INR(o.total)}</b><br><span class="badge ${o.status==="rejected"?"r":"s"}">${o.status.toUpperCase()}</span></div></div>
  ${o.status!=="rejected"?`<div class="timeline mt">${STEPS.map((s,i)=>`<div class="tl ${i<idx?"done":i===idx?"now":""}"><i>${i<idx?"✓":i+1}</i><span>${STEP_L[s]}${s==="assigned"&&o.riderId?" · "+esc(D(o.riderId)?.name||""):""}</span></div>`).join("")}</div>
- <p class="mut">Delivery OTP (demo): <b>${o.otp}</b> · Points: ${o.points}</p>`:`<p class="mut mt">Rejected: ${esc(o.reason||"")}</p>`}
+ <div class="otpbox">🔐 Delivery OTP (demo): <b>${o.otp}</b> · Loyalty points: ${o.points}</div>`:`<p class="mut mt">Rejected: ${esc(o.reason||"")}</p>`}
  <div class="row mt">${actions}</div></article>`;
 }
 function custOrders(){
@@ -200,7 +221,7 @@ function restaurantView(){
    ${DB.ledger.filter(l=>l.type.includes("settlement")||l.type.includes("commission")).slice(-12).reverse().map(l=>`<tr><td>${l.order}</td><td>${l.type}</td><td>${INR(l.amt)}</td></tr>`).join("")}</table></section>`;
  if(ui.restTab==="reviews")body=`<section class="panel">${DB.reviews.filter(v=>v.rid==="r1").map(v=>`<p>★${v.stars} <b>${esc(v.by)}</b> — ${esc(v.text)}</p>`).join("")||'<p class="mut">No reviews yet.</p>'}
    <h3 class="mt">Your offer</h3><p class="mut">${esc(r.offer)} · platform campaigns managed by admin</p></section>`;
- return `<div class="row between"><div><h2>${esc(r.name)}</h2><p class="mut">Restaurant partner · ${r.area} · ★ ${r.rating}</p></div>
+ return `<div class="row between"><div><p class="mut" style="font-weight:800;letter-spacing:.08em">RESTAURANT PARTNER</p><h2>${esc(r.name)}</h2><p class="mut">Restaurant partner · ${r.area} · ★ ${r.rating}</p></div>
  <button class="chip ${r.open?"on":""}" data-act="toggleOpen">${r.open?"● Open":"○ Closed"}</button></div>
  <div class="stats mt">${[["New orders",mine.filter(o=>o.status==="placed").length],["Active",mine.filter(o=>!["delivered","rejected"].includes(o.status)).length],["Completed",mine.filter(o=>o.status==="delivered").length],["Revenue (demo)",INR(rev)]].map(s=>`<div class="stat"><b>${s[1]}</b><span>${s[0]}</span></div>`).join("")}</div>
  <div class="tabs">${tabs.map(t=>`<button class="${ui.restTab===t[0]?"on":""}" data-act="rtab" data-v="${t[0]}">${t[1]}</button>`).join("")}</div>${body}`;
@@ -216,7 +237,7 @@ function deliveryView(){
    ||'<p class="mut">No requests. Restaurant must mark an order ready, admin assigns you — or accept a ready order here.</p>'}</div>`;
  if(ui.delTab==="earnings")body=`<div class="stats">${[["Total earnings (demo)",INR(me.earnings)],["Trips",me.trips],["Rating","★ "+me.rating],["Incentive","₹200 / 15 trips"]].map(s=>`<div class="stat"><b>${s[1]}</b><span>${s[0]}</span></div>`).join("")}</div>
   <section class="panel mt"><h3>History</h3>${mine.slice().reverse().map(o=>`<p class="mt">${o.id} · ${esc(R(o.rid)?.name||"")} → ${o.area} · <b>${o.status}</b> · earning ${INR(o.del+30)}</p>`).join("")||'<p class="mut">No trips yet.</p>'}</section>`;
- return `<div class="row between"><div><h2>Vanakkam, ${me.name}</h2><p class="mut">Delivery partner · ${me.vehicle} · ${me.area} · verified (demo)</p></div>
+ return `<div class="row between"><div><p class="mut" style="font-weight:800;letter-spacing:.08em">DELIVERY PARTNER</p><h2>Vanakkam, ${me.name}</h2><p class="mut">Delivery partner · ${me.vehicle} · ${me.area} · verified (demo)</p></div>
  <button class="chip ${me.online?"on":""}" data-act="toggleOnline">${me.online?"● Online":"○ Offline"}</button></div>
  <div class="tabs">${[["requests","Requests"],["earnings","Earnings & history"]].map(t=>`<button class="${ui.delTab===t[0]?"on":""}" data-act="dtab" data-v="${t[0]}">${t[1]}</button>`).join("")}</div>${body}`;
 }
@@ -249,15 +270,15 @@ function adminView(){
   <label>Referral min order ₹<input name="refMin" type="number" value="${DB.config.refMin}"></label>
   <label>Points per ₹100<input name="pointsPer100" type="number" value="${DB.config.pointsPer100}"></label></div>
   <button class="btn g">Save settings</button></form>`;
- return `<h2>Super Admin</h2><p class="mut">Chennai operations · all figures computed live from shared demo state</p>
+ return `<p class="mut" style="font-weight:800;letter-spacing:.08em">OPERATIONS</p><h2>Super Admin</h2><p class="mut">Chennai operations · all figures computed live from shared demo state</p>
  <div class="tabs">${tabs.map(t=>`<button class="${ui.adminTab===t[0]?"on":""}" data-act="atab" data-v="${t[0]}">${t[1]}</button>`).join("")}</div>${body}`;
 }
 /* ---------- demo roles + guided tour ---------- */
 const ROLES=[["customer","customer@demo.in","👤 Customer"],["restaurant","restaurant@demo.in","🍽 Restaurant"],["delivery","rider@demo.in","🛵 Rider"],["admin","admin@demo.in","🛠 Admin"]];
-function demoBar(){return `<div class="demobar"><b>DEMO ROLES</b>
+function demoBar(){return `<div class="demobar"><b>DEMO</b>
  ${ROLES.map(r=>`<button class="${session&&session.role===r[0]?"on":""}" data-act="login" data-role="${r[0]}" data-email="${r[1]}" title="${r[1]} / demo123">${r[2]}</button>`).join("")}
  <button class="tourbtn" data-act="tourStart">▶ Guided Tour</button>
- <span class="mut">One-tap demo login · password demo123 · simulated payments/delivery</span></div>`}
+ <span class="hint">One-tap roles · password demo123 · simulated payments</span></div>`}
 let tour=JSON.parse(sessionStorage.getItem("suvai-tour")||"null");
 function setTour(t){tour=t;t?sessionStorage.setItem("suvai-tour",JSON.stringify(t)):sessionStorage.removeItem("suvai-tour")}
 function loginAs(role,email){session={role,email};localStorage.setItem("suvai-session",JSON.stringify(session));location.hash="#/"+role;render()}
@@ -280,7 +301,8 @@ function tourOverlay(){
  <h3 class="serif" style="font-size:23px;margin-top:6px">${s.title}</h3><p>${s.text}</p>
  <div class="row between"><button class="btn o sm" data-act="tourSkip">Skip tour</button>
  <span class="row">${tour.step?`<button class="btn o sm" data-act="tourBack">← Back</button>`:""}
- <button class="btn sm" data-act="tourNext">${tour.step===TOUR.length-1?"Finish ✓":"Next →"}</button></span></div></div>`;
+ <button class="btn sm" data-act="tourNext">${tour.step===TOUR.length-1?"Finish ✓":"Next →"}</button></span></div>
+ <div class="dots">${TOUR.map((_,i)=>`<i class="${i<=tour.step?"on":""}"></i>`).join("")}</div></div>`;
 }
 function tourGo(step){
  const s=TOUR[step];if(!s){setTour(null);render();return}
@@ -359,7 +381,7 @@ document.addEventListener("click",e=>{
   DB.cart.rid=m.rid;DB.cart.items[id]=(DB.cart.items[id]||0)+1;save();render()}
  if(a==="qty"){DB.cart.items[id]=(DB.cart.items[id]||0)+(+b.dataset.d);if(DB.cart.items[id]<=0)delete DB.cart.items[id];save();render()}
  if(a==="useCoupon"){ui.tab="cart";render();setTimeout(()=>applyCoupon(v),0)}
- if(a==="checkout"){ui.pay=$("#pay")?.value||"UPI";const o=placeOrder(false);if(o){ui.tab="orders";render()}}
+ if(a==="checkout"){ui.pay=document.querySelector("input[name=pay]:checked")?.value||"UPI";const o=placeOrder(false);if(o){ui.tab="orders";render()}}
  if(a==="reorder"){const o=DB.orders.find(x=>x.id===id);DB.cart={rid:o.rid,items:{}};
   o.items.forEach(i=>{const m=DB.menu.find(x=>x.rid===o.rid&&x.name===i.name);if(m&&m.avail)DB.cart.items[m.id]=i.qty});
   ui.tab="cart";save();render();toast("Reorder added at current prices")}
